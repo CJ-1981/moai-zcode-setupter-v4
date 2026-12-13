@@ -24,7 +24,7 @@ import subprocess
 import tempfile
 from dataclasses import dataclass, field
 
-SETUPTER_VERSION = "0.1.0"
+SETUPTER_VERSION = "0.1.1"
 MOAI_REPO_SLUG = "modu-ai/moai-adk"
 MOAI_RAW_BASE = f"https://raw.githubusercontent.com/{MOAI_REPO_SLUG}"
 # The v4 installer lives on the `v4` branch of the moai-adk repo.
@@ -135,15 +135,53 @@ def locate_moai_v4() -> tuple[str | None, str | None]:
     return None, None
 
 
-def moai_first_on_path() -> bool:
-    """True when the `moai` a shell finds is v4 (the skill refuses anything else)."""
-    return _rust_version(shutil.which("moai") or "") is not None
+def moai_on_path() -> tuple[str | None, str | None]:
+    """(path, v4 version) of the `moai` a new terminal finds; version None when
+    it is not v4.
+
+    Asked from the user's login shell, because a GUI app launched from Finder
+    gets a minimal PATH of its own and ZCode sessions start from the profile.
+    """
+    if os.name == "nt":
+        path = shutil.which("moai")
+        return path, _rust_version(path or "")
+    shell = os.environ.get("SHELL") or "/bin/sh"
+    try:
+        proc = _run([shell, "-lic", "command -v moai"], timeout=30)
+    except Exception:
+        path = shutil.which("moai")
+        return path, _rust_version(path or "")
+    found = [ln.strip() for ln in proc.stdout.splitlines() if os.path.isabs(ln.strip())]
+    path = found[-1] if proc.returncode == 0 and found else None
+    return path, _rust_version(path or "")
+
+
+def _path_warning() -> str:
+    """What is wrong with `moai` on PATH, or '' when a terminal finds v4."""
+    path, version = moai_on_path()
+    if version:
+        return ""
+    if path is None:
+        return (
+            "The `moai` command is not on PATH: no terminal can find it, and the "
+            "moai skill stops when `moai --version` fails. v4's installer never "
+            "edits PATH. Add this line to ~/.zshenv (macOS/Linux) and open a new "
+            "terminal:\n    export PATH=\"$HOME/.moai/path:$PATH\""
+        )
+    return (
+        f"The `moai` command a terminal finds is not v4 ({path}). The moai skill "
+        "checks `moai --version` and stops unless its first line ends with "
+        "'(rust)': put v4 first on PATH before using the skill in ZCode."
+    )
 
 
 def package_root(binary: str) -> str | None:
-    """Installed version folder holding `skills/moai` and `agents`."""
-    parents = [os.path.dirname(os.path.dirname(os.path.abspath(binary))),
-               os.path.dirname(os.path.abspath(binary))]
+    """Installed version folder holding `skills/moai` and `agents`.
+
+    `binary` may be the link in `<state home>/path/`, which is followed.
+    """
+    real = os.path.realpath(binary)
+    parents = [os.path.dirname(os.path.dirname(real)), os.path.dirname(real)]
     for root in parents:
         if os.path.isfile(os.path.join(root, "skills", "moai", "SKILL.md")):
             return root
@@ -308,12 +346,9 @@ def port_project(target: str, report: SetupReport) -> bool:
         )
         return False
     report.log(f"Found moai-adk v4 ({version}) at {binary}")
-    if not moai_first_on_path():
-        report.warnings.append(
-            "The `moai` command a shell finds is not v4. The moai skill checks "
-            "`moai --version` and stops unless its first line ends with '(rust)': "
-            "put v4 first on PATH before using the skill in ZCode."
-        )
+    warning = _path_warning()
+    if warning:
+        report.warnings.append(warning)
     root = package_root(binary)
     if not root:
         report.warnings.append(
@@ -375,6 +410,7 @@ def port_project(target: str, report: SetupReport) -> bool:
             "project and read the plan it shows."
         )
     sync_agents_md(target, report)
+    report.changed = True
     return True
 
 

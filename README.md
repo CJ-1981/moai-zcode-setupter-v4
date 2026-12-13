@@ -25,13 +25,25 @@ installed v4 release into a project's `.zcode/` folder:
 ## Use
 
 1. **Install moai-adk v4** yourself, in a terminal (the installer asks
-   questions there): `curl -fsSL https://adk.mo.ai.kr/install.sh | sh`. It must
-   be the `moai` a shell finds first — the moai skill checks `moai --version`
-   and stops unless the first line ends with `(rust)`.
-2. Start this app, choose the project folder, press **Port moai-adk v4 to ZCode**.
-3. Open the project in ZCode and run `/moai:project` there. MoAI sets the
+   questions there): `curl -fsSL https://adk.mo.ai.kr/install.sh | sh`.
+2. **Put v4 on PATH.** The installer never edits PATH, so a new terminal
+   cannot find `moai` until you add this line to `~/.zshenv` (macOS/Linux) and
+   open a new terminal:
+
+   ```sh
+   export PATH="$HOME/.moai/path:$PATH"
+   ```
+
+   The `moai` a terminal finds must be v4: the moai skill checks
+   `moai --version` and stops unless the first line ends with `(rust)`.
+3. Start this app, choose the project folder, press **Port moai-adk v4 to ZCode**.
+4. Open the project in ZCode and run `/moai:project` there. MoAI sets the
    project up and writes its instructions into `CLAUDE.md`.
-4. Back in this app, press **Sync AGENTS.md** so ZCode reads those instructions.
+5. Back in this app, press **Sync AGENTS.md** so ZCode reads those instructions.
+
+A project that still holds a v3 `.moai/` needs one more step: v4 refuses to
+write there until you run `moai update` in the project and apply the plan it
+shows.
 
 **Update moai-adk** appears when a newer v4 release is installed; it runs the
 official installer for that version. Port your projects again afterwards to

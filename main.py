@@ -35,7 +35,7 @@ from porter import (
     get_latest_setupter_version,
     install_or_update_moai,
     locate_moai_v4,
-    moai_first_on_path,
+    moai_on_path,
     port_project,
     sync_agents_md,
 )
@@ -159,7 +159,10 @@ class MainWindow(QMainWindow):
         version, _binary = locate_moai_v4()
         if not version:
             return "not found"
-        return version if moai_first_on_path() else f"{version} (not first on PATH)"
+        path, on_path = moai_on_path()
+        if on_path:
+            return version
+        return f"{version} ({'not on PATH' if path is None else 'not first on PATH'})"
 
     def _refresh_status(self) -> None:
         app_line = f" | app: v{SETUPTER_VERSION}"
@@ -254,7 +257,9 @@ class MainWindow(QMainWindow):
 
     def on_done(self, report: SetupReport, action: str) -> None:
         self.show_report(report)
-        if action == "port":
+        if action == "port" and not report.changed:
+            closing = "=== Nothing was ported. Read the warnings above. ==="
+        elif action == "port":
             closing = "=== Done. Open the project in ZCode and run /moai:project. ==="
         else:
             closing = (
