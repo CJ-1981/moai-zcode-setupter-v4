@@ -24,11 +24,9 @@ import subprocess
 import tempfile
 from dataclasses import dataclass, field
 
-SETUPTER_VERSION = "0.1.1"
+SETUPTER_VERSION = "0.1.2"
 MOAI_REPO_SLUG = "modu-ai/moai-adk"
 MOAI_RAW_BASE = f"https://raw.githubusercontent.com/{MOAI_REPO_SLUG}"
-# The v4 installer lives on the `v4` branch of the moai-adk repo.
-MOAI_V4_INSTALLER_REF = "v4"
 _V4_TAG_RE = re.compile(r"^moai-adk-v(\d+\.\d+\.\d+)$")
 
 # ZCode locations (workspace scope).
@@ -222,11 +220,13 @@ def get_latest_moai_v4_version() -> str | None:
 def moai_v4_install_cmd(version: str) -> list[str]:
     """Command that runs the v4 installer for `version`.
 
+    The installer is the one shipped in that release's tag: the `v4` branch is
+    frozen at the first v4 release and carries an older script.
     Without a terminal the installer only places the binary and its link: it
     asks its questions (move a v3 aside, write into Claude Code) at a terminal.
     On Windows the script is saved first so it can take `--version`.
     """
-    base = f"{MOAI_RAW_BASE}/{MOAI_V4_INSTALLER_REF}/install"
+    base = f"{MOAI_RAW_BASE}/moai-adk-v{version}/install"
     if os.name == "nt":
         import urllib.request
 
